@@ -36,3 +36,5 @@ obj
 
 # Styles Generated Code
 *.scss.ts
+# Generated SPFx Copilot / Teams packages
+apps/spfx-copilot/teams/*.zip
