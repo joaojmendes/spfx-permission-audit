@@ -104,10 +104,6 @@ using the API's display name as `resource`, then run `npm run sync:packages`.
 Tenant-specific additions don't need a code change: use the web part's
 _Additional Microsoft default permissions_ setting.
 
-> The web part's `src/constants/audit.ts` keeps a copy of the audit constants
-> for its requesters and the preview. The audit itself uses the constants in
-> `audit-services`; keep the copy in sync when you change the list.
-
 ### Change the risk rules
 
 Edit `RISK_RULES` in

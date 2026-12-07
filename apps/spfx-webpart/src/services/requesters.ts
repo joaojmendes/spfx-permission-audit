@@ -7,7 +7,7 @@ import {
   type SPHttpClientResponse,
 } from "@microsoft/sp-http";
 
-import { ARM_URL } from "../constants/audit";
+import { ARM_URL } from "@spfx-permission-audit/audit-services";
 import {
   AuditRequestError,
   type IArmRequester,

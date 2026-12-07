@@ -66,24 +66,6 @@ export const MICROSOFT_DEFAULT_SCOPES: readonly IResourceAndScope[] = [
   ].map((scope) => ({ resource: "Microsoft Graph", scope })),
 ];
 
-/** Rules are applied in order; the first match wins. */
-export const RISK_RULES: readonly {
-  pattern: RegExp;
-  risk: "high" | "medium";
-}[] = [
-  { pattern: /FullControl/i, risk: "high" },
-  { pattern: /ReadWrite\.All$|Write\.All$|Manage\.All$/i, risk: "high" },
-  {
-    pattern: /^(Directory|RoleManagement|Application|AppRoleAssignment)\./i,
-    risk: "high",
-  },
-  { pattern: /^Mail\.Send|^Sites\.Manage/i, risk: "high" },
-  {
-    pattern: /\.Read\.All$|ReadWrite|\.Create$|\.Send$|^user_impersonation$/i,
-    risk: "medium",
-  },
-];
-
 export const APP_CATALOG_LIST_PATH = "AppCatalog";
 
 /** Azure Resource Manager, requested as "Azure Resource Manager, user_impersonation". */

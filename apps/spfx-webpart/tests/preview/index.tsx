@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { AuditApp } from "@spfx-permission-audit/audit-ui";
-import { MICROSOFT_DEFAULT_SCOPES } from "../../src/constants/audit";
+import { MICROSOFT_DEFAULT_SCOPES } from "@spfx-permission-audit/audit-services";
 import type {
   IAppPackage,
   IAuditDataSource,
@@ -232,7 +232,6 @@ document.body.style.padding = "16px";
 createRoot(document.getElementById("root")!).render(
   <AuditApp
     dataSource={dataSource}
-    isDarkTheme={dark}
     onRetryConfiguration={() => undefined}
     formatDate={(value) => new Date(value).toLocaleString("en-GB")}
   />,
