@@ -1,0 +1,9 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
+  "schema_version": "v2.4",
+  "namespace": "SPFxPermissionAudit",
+  "name_for_human": "SPFx Permission Audit Agent",
+  "description_for_human": "Review SPFx delegated API grants, packages and Function Apps.",
+  "description_for_model": "Runs read-only deterministic audit queries against an authorized, loaded snapshot of SPFx delegated permission grants, scanned SPFx packages and accessible Azure Function Apps.",
+  "contact_email": "joaojmendes@users.noreply.github.com"
+}

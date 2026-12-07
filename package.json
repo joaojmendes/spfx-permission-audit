@@ -1,0 +1,24 @@
+{
+  "name": "spfx-permission-audit-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.14.0 <23.0.0 || >=24.0.0 <25.0.0 || >=26.0.0 <27.0.0"
+  },
+  "scripts": {
+    "build": "npm run sync:packages && npm run build:webpart && npm run build:copilot",
+    "build:packages": "npm --prefix packages/audit-core run build && npm --prefix packages/audit-services run build && npm --prefix packages/audit-ui run build",
+    "sync:packages": "node scripts/sync-packages.mjs",
+    "sync:webpart": "node scripts/sync-packages.mjs spfx-webpart",
+    "sync:copilot": "node scripts/sync-packages.mjs spfx-copilot",
+    "build:webpart": "npm --prefix apps/spfx-webpart run build",
+    "build:copilot": "npm --prefix apps/spfx-copilot run build",
+    "test": "npm run sync:packages && npm run test:core && npm run test:webpart && npm run test:copilot",
+    "test:core": "npm --prefix packages/audit-core test",
+    "test:webpart": "npm --prefix apps/spfx-webpart test",
+    "test:copilot": "npm --prefix apps/spfx-copilot test",
+    "clean:webpart": "npm --prefix apps/spfx-webpart run clean",
+    "clean:copilot": "npm --prefix apps/spfx-copilot run clean",
+    "install:packages": "npm --prefix packages/audit-core install && npm --prefix packages/audit-services install && npm --prefix packages/audit-ui install"
+  }
+}

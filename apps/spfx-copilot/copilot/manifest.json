@@ -1,0 +1,35 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.29",
+  "version": "1.0.0",
+  "id": "40b10657-88c7-42a2-8bf9-1c59b42dfc3f",
+  "developer": {
+    "name": "Kuehne+Nagel M365",
+    "websiteUrl": "https://github.com/joaojmendes/spfx-permission-audit",
+    "privacyUrl": "https://github.com/joaojmendes/spfx-permission-audit",
+    "termsOfUseUrl": "https://github.com/joaojmendes/spfx-permission-audit"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "PermissionAudit Agent",
+    "full": "PermissionAudit Agent"
+  },
+  "description": {
+    "short": "Interactive, read-only SPFx permission audit.",
+    "full": "Review delegated API grants of the SharePoint Online Web Client Extensibility principal, matching SPFx packages and accessible Azure Function Apps."
+  },
+  "accentColor": "#0F6CBD",
+  "copilotAgents": {
+    "declarativeAgents": [
+      {
+        "id": "permissionAuditAgent",
+        "file": "declarativeAgent.json"
+      }
+    ]
+  },
+  "permissions": ["identity"],
+  "validDomains": []
+}
