@@ -134,7 +134,7 @@ References:
 
 | Setting                                  | Default | Description                                                      |
 | ---------------------------------------- | ------- | ---------------------------------------------------------------- |
-| Include site collection App Catalogs     | On      | Also scan site collection App Catalogs.                          |
+| Include site collection App Catalogs     | Off     | Also scan site collection App Catalogs.                          |
 | Scan Azure Function Apps                 | On      | Read Function Apps with Azure Resource Manager (needs approval). |
 | Additional Microsoft default permissions | empty   | One `Resource, Permission` per line.                             |
 

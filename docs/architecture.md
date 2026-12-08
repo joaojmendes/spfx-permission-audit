@@ -94,7 +94,7 @@ non-administrators, so no audit data is requested for them.
 | Setting                   | Web part                                           | Copilot component                                |
 | ------------------------- | -------------------------------------------------- | ------------------------------------------------ |
 | `arm` (Azure scan)        | Property pane _Scan Azure Function Apps_           | Tool property `includeFunctionApps`; on by default for `functionAppAudit` only |
-| `includeSiteCatalogs`     | Property pane, default on                          | Always on                                        |
+| `includeSiteCatalogs`     | Property pane, default off                         | Always on                                        |
 | `additionalDefaultScopes` | Property pane, one `Resource, Permission` per line | None (built-in list only)                        |
 
 ## Runtime composition
