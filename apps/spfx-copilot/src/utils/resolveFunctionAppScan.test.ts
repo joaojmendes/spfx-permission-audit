@@ -29,10 +29,10 @@ describe("resolveFunctionAppScan", () => {
     }
   });
 
-  it("scans Azure only for functionAppAudit when unspecified", () => {
-    expect(resolveFunctionAppScan(query("functionAppAudit"))).toBe(true);
+  it("scans Azure by default for every intent when unspecified", () => {
     for (const intent of [
       "auditSummary",
+      "functionAppAudit",
       "permissionUsage",
       "permissionDetails",
       "highRiskPermissions",
@@ -40,7 +40,7 @@ describe("resolveFunctionAppScan", () => {
       "pendingPermissions",
       "appPermissions",
     ] as const) {
-      expect(resolveFunctionAppScan(query(intent))).toBe(false);
+      expect(resolveFunctionAppScan(query(intent))).toBe(true);
     }
   });
 });

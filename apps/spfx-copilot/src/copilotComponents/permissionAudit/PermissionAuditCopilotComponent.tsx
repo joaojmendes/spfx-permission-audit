@@ -27,6 +27,10 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
   private _configurationError: string | undefined;
   private _formatter: Intl.DateTimeFormat | undefined;
   private _snapshot: IAuditSnapshot | undefined;
+  /** Monotonic publication sequence; only the newest publication may reset state. */
+  private _publication = 0;
+  /** Set by onTeardown so late completions never touch a torn-down component. */
+  private _disposed = false;
 
   protected async onInit(): Promise<void> {
     // The component owns its frame; the default body margin would add scrollbars.
@@ -55,6 +59,7 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
   }
 
   protected async onTeardown(): Promise<void> {
+    this._disposed = true;
     this._root?.unmount();
     this._root = undefined;
   }
@@ -66,6 +71,7 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
       this._dataSource = await createCopilotAuditDataSource(
         this.context,
         resolveFunctionAppScan(query),
+        this.properties.includeSiteCatalogs ?? false,
       );
     } catch (error) {
       this._dataSource = undefined;
@@ -100,6 +106,13 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
     // first publication is still in flight.
     if (snapshot === this._snapshot) return;
     this._snapshot = snapshot;
+    // Each publication gets a monotonic sequence number. Only the newest
+    // publication may clear the latch or report a failure, so an older
+    // in-flight failure can never reset a newer publication's state, and a
+    // newer snapshot supersedes an older pending delivery.
+    const publication = ++this._publication;
+    const isCurrent = (): boolean =>
+      !this._disposed && publication === this._publication;
     let update: IAuditModelContextUpdate;
     try {
       const { query } = resolveAuditPresentation(this.properties);
@@ -107,7 +120,7 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
     } catch (error) {
       // A failed query must not latch: the audit app can redeliver the same
       // snapshot reference after a retry.
-      this._snapshot = undefined;
+      if (isCurrent()) this._snapshot = undefined;
       console.error("Permission Audit query failed.", error);
       return;
     }
@@ -118,8 +131,9 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
       })
       .catch((error) => {
         // A failed delivery must not latch either, so the same snapshot can be
-        // republished after a retry.
-        this._snapshot = undefined;
+        // republished after a retry — but only while this publication is still
+        // the newest one and the component is alive.
+        if (isCurrent()) this._snapshot = undefined;
         console.error("Permission Audit model context update failed.", error);
       });
   };

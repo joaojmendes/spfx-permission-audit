@@ -59,11 +59,13 @@ authorization mutations are performed.
 
 The agent audits delegated grants held by the SharePoint Online Web Client
 Extensibility service principal and correlates them with readable SPFx App
-Catalog packages. Azure Function Apps are scanned for `functionAppAudit`
-requests or when the tool sets `includeFunctionApps: true`; an Azure sign-in
-or RBAC failure is reported as a scan warning and never blocks the Graph and
-SharePoint audit. This is not a complete audit of every Entra application,
-application role assignment, or application permission in the tenant.
+Catalog packages. The Azure Function App scan is on by default for every
+intent; `includeFunctionApps: false` skips it. The tenant App Catalog is
+always scanned; site collection App Catalogs are only scanned when the tool
+sets `includeSiteCatalogs: true`. An Azure sign-in or RBAC failure is
+reported as a scan warning and never blocks the Graph and SharePoint audit.
+This is not a complete audit of every Entra application, application role
+assignment, or application permission in the tenant.
 
 Unrequested grants are not described as unused, and partial scan coverage is
 explicitly surfaced in the component and model context.

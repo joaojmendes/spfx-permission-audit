@@ -47,7 +47,15 @@ const propertiesSchema: z.ZodType<IPermissionAuditCopilotComponentProperties> =
   includeFunctionApps: z
     .boolean()
     .optional()
-    .describe("Whether to scan accessible Azure Function Apps."),
+    .describe(
+      "Whether to scan accessible Azure Function Apps. Defaults to true; set false to skip the Azure scan.",
+    ),
+  includeSiteCatalogs: z
+    .boolean()
+    .optional()
+    .describe(
+      "Whether to also scan site collection App Catalogs. Defaults to false; the tenant App Catalog is always scanned.",
+    ),
   });
 
 export default z.toJSONSchema(propertiesSchema, { target: "draft-7" });

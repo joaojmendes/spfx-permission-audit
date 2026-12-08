@@ -93,8 +93,9 @@ describe("createCopilotAuditDataSource", () => {
 
   async function buildOptions(
     includeFunctionApps?: boolean,
+    includeSiteCatalogs?: boolean,
   ): Promise<IAuditDataSourceOptions> {
-    await createAdapter(clients.context, includeFunctionApps);
+    await createAdapter(clients.context, includeFunctionApps, includeSiteCatalogs);
     const calls = createDataSource.mock.calls;
     return calls[calls.length - 1][0] as IAuditDataSourceOptions;
   }
@@ -117,10 +118,34 @@ describe("createCopilotAuditDataSource", () => {
     );
     expect(options.tenantId).toBe("tenant-guid");
     expect(options.accountName).toBe("joe@contoso.com");
+    // Site collection App Catalogs are opt-in; the default is false.
     expect(options.settings).toEqual({
-      includeSiteCatalogs: true,
+      includeSiteCatalogs: false,
       additionalDefaultScopes: expect.any(Array),
     });
+  });
+
+  it("defaults includeSiteCatalogs to false and honours an explicit opt-in", async () => {
+    expect((await buildOptions()).settings?.includeSiteCatalogs).toBe(false);
+    expect(
+      (await buildOptions(undefined, false)).settings?.includeSiteCatalogs,
+    ).toBe(false);
+    expect(
+      (await buildOptions(undefined, true)).settings?.includeSiteCatalogs,
+    ).toBe(true);
+  });
+
+  it("defaults the Azure scan to on and honours an explicit opt-out", async () => {
+    // The ARM scan is on by default (product decision) and only an explicit
+    // false skips it; the two settings stay independent.
+    expect((await buildOptions()).arm).toBeDefined();
+    expect((await buildOptions(true)).arm).toBeDefined();
+    expect((await buildOptions(false)).arm).toBeUndefined();
+    // includeSiteCatalogs stays independent of the Azure scan setting.
+    expect(
+      (await buildOptions(false, true)).settings?.includeSiteCatalogs,
+    ).toBe(true);
+    expect((await buildOptions(true, true)).arm).toBeDefined();
   });
 
   it("creates the ARM requester lazily, on the first request", async () => {
@@ -179,14 +204,43 @@ describe("createCopilotAuditDataSource", () => {
     expect(clients.aadGetClient).toHaveBeenCalledTimes(2);
   });
 
-  it("arm requester flags an Azure RBAC denial", async () => {
+  it("arm requester flags an Azure RBAC denial only on RBAC error codes", async () => {
+    const options = await buildOptions();
+    for (const code of ["AuthorizationFailed", "LinkedAuthorizationFailed"]) {
+      clients.aadGet.mockResolvedValue({
+        ok: false,
+        status: 403,
+        statusText: "Forbidden",
+        json: async () => ({
+          error: {
+            code,
+            message: "The client does not have authorization.",
+          },
+        }),
+      });
+
+      const error = await captureFailure(() =>
+        (options.arm as IArmRequester).get("url"),
+      );
+      expect(error).toBeInstanceOf(AuditRequestError);
+      expect(error.status).toBe(403);
+      expect(error.message).toContain("Azure RBAC denied");
+      expect(error.message).toContain(code);
+      expect(error.message).toContain("The client does not have authorization.");
+    }
+  });
+
+  it("arm requester does not mislabel a non-RBAC 403 as an RBAC denial", async () => {
     const options = await buildOptions();
     clients.aadGet.mockResolvedValue({
       ok: false,
       status: 403,
       statusText: "Forbidden",
       json: async () => ({
-        error: { message: "The client does not have authorization." },
+        error: {
+          code: "ConditionalAccessDenied",
+          message: "Access has been blocked by conditional access policy.",
+        },
       }),
     });
 
@@ -195,8 +249,43 @@ describe("createCopilotAuditDataSource", () => {
     );
     expect(error).toBeInstanceOf(AuditRequestError);
     expect(error.status).toBe(403);
-    expect(error.message).toContain("Azure RBAC denied");
-    expect(error.message).toContain("The client does not have authorization.");
+    expect(error.message).not.toContain("Azure RBAC denied");
+    expect(error.message).toContain("ConditionalAccessDenied");
+    expect(error.message).toContain(
+      "Access has been blocked by conditional access policy.",
+    );
+  });
+
+  it("arm requester keeps the status when a 403 body is unreadable", async () => {
+    const options = await buildOptions();
+    clients.aadGet.mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: "Forbidden",
+      json: async () => {
+        throw new Error("unreadable body");
+      },
+    });
+
+    const error = await captureFailure(() =>
+      (options.arm as IArmRequester).get("url"),
+    );
+    expect(error.status).toBe(403);
+    expect(error.message).toContain("403");
+  });
+
+  it("arm requester reports a cancelled sign-in without implying missing consent", async () => {
+    const options = await buildOptions();
+    clients.aadGetClient.mockRejectedValue({
+      errorCode: "user_cancelled",
+      message: "User cancelled the flow.",
+    });
+
+    const error = await captureFailure(() =>
+      (options.arm as IArmRequester).get("url"),
+    );
+    expect(error.message).toContain("cancelled");
+    expect(error.message).not.toContain("until the Azure Resource Manager permission is granted");
   });
 
   it("arm requester classifies network and CORS failures", async () => {

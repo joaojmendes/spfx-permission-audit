@@ -11,3 +11,11 @@ export interface IArmError {
   errorMessage?: string;
   message?: string;
 }
+
+/** Structured error body returned by Azure Resource Manager. */
+export interface IArmResponseBody {
+  error?: {
+    code?: string;
+    message?: string;
+  };
+}

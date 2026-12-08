@@ -14,7 +14,11 @@ import {
   type IArmRequester,
   type IHttpRequester,
 } from "@spfx-permission-audit/audit-services";
-import type { IArmError, IGraphError } from "../models/AuditAdapterModels";
+import type {
+  IArmError,
+  IArmResponseBody,
+  IGraphError,
+} from "../models/AuditAdapterModels";
 
 function graphError(error: unknown): AuditRequestError {
   const failure = (error ?? {}) as IGraphError;
@@ -79,17 +83,36 @@ function createSharePointRequester(
   };
 }
 
+/**
+ * ARM error codes that specifically indicate a missing Azure RBAC role
+ * assignment. Any other 403 (for example a Conditional Access or policy
+ * denial) keeps its structured code and message instead of being mislabelled
+ * as an RBAC problem.
+ */
+const ARM_RBAC_ERROR_CODES = new Set([
+  "AuthorizationFailed",
+  "LinkedAuthorizationFailed",
+  "LinkedUnauthorized",
+]);
+
 async function armResponse<T>(response: HttpClientResponse): Promise<T> {
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
+    let code = "";
     try {
-      const body = (await response.json()) as { error?: { message?: string } };
+      const body = (await response.json()) as IArmResponseBody;
+      code = body.error?.code ?? "";
       message = body.error?.message ?? message;
     } catch {
       // Preserve the HTTP status when the response body is unreadable.
     }
-    if (response.status === 403) {
-      message = `Azure RBAC denied the request (403): ${message}. Function App scanning is unavailable without an Azure role assignment, such as Reader.`;
+    if (
+      response.status === 403 &&
+      ARM_RBAC_ERROR_CODES.has(code)
+    ) {
+      message = `Azure RBAC denied the request (403 ${code}): ${message}. Function App scanning is unavailable without an Azure role assignment, such as Reader.`;
+    } else if (response.status === 403) {
+      message = `Azure Resource Manager denied the request (403${code ? ` ${code}` : ""}): ${message}.`;
     }
     throw new AuditRequestError(message, response.status);
   }
@@ -120,7 +143,7 @@ function armError(error: unknown): AuditRequestError {
   }
   if (code === "user_cancelled") {
     return new AuditRequestError(
-      "Azure sign-in was cancelled. Function App scanning is unavailable until the Azure Resource Manager permission is granted.",
+      "Azure sign-in was cancelled in the browser. Function App scanning is unavailable for this attempt; retry and complete the sign-in to scan Azure.",
     );
   }
   const aadsts = message.match(/AADSTS\d+/);
@@ -200,6 +223,7 @@ function createArmRequester(context: CopilotComponentContext): IArmRequester {
 export async function createCopilotAuditDataSource(
   context: CopilotComponentContext,
   includeFunctionApps: boolean = true,
+  includeSiteCatalogs: boolean = false,
 ): Promise<IAuditDataSource> {
   const graph = await createGraphRequester(context);
   return createAuditDataSource({
@@ -212,7 +236,9 @@ export async function createCopilotAuditDataSource(
     tenantId: context.pageContext.aadInfo.tenantId.toString(),
     accountName: context.pageContext.user.loginName,
     settings: {
-      includeSiteCatalogs: true,
+      // Site collection App Catalogs are opt-in; the tenant App Catalog is
+      // always scanned regardless of this setting.
+      includeSiteCatalogs,
       additionalDefaultScopes: parseDefaultScopes(undefined),
     },
   });

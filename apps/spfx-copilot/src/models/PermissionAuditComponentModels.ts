@@ -19,6 +19,11 @@ export interface IPermissionAuditCopilotComponentProperties {
   deploymentStatus?: IAuditQuery["deploymentStatus"];
   functionAppStatus?: IAuditQuery["functionAppStatus"];
   includeFunctionApps?: boolean;
+  /**
+   * Opt-in to scanning site collection App Catalogs. Defaults to false;
+   * the tenant App Catalog is always scanned regardless of this setting.
+   */
+  includeSiteCatalogs?: boolean;
 }
 
 /** How a Copilot request opens the audit app and what it reports back. */

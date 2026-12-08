@@ -274,26 +274,37 @@ describe("PermissionAuditCopilotComponent", () => {
     it("configures the data source from the tool properties", async () => {
       const props = await initialize({ includeFunctionApps: false });
       expect(createDataSource).toHaveBeenCalledTimes(1);
-      expect(createDataSource).toHaveBeenCalledWith(context, false);
+      // The third argument is the includeSiteCatalogs opt-in (default false).
+      expect(createDataSource).toHaveBeenCalledWith(context, false, false);
       expect(props.dataSource).toBe(fakeDataSource);
 
-      // Only functionAppAudit scans Azure by default; the explicit opt-in
-      // still forces the scan for any intent.
+      // The Azure scan is on by default for every intent (product decision);
+      // functionAppAudit also scans by default.
       const secondContext = createContext();
       const second = new PermissionAuditCopilotComponent();
       await secondContext.initializeAsync(second, {
         intent: "functionAppAudit",
       });
       const secondProps = renderedProps(second);
-      expect(createDataSource).toHaveBeenNthCalledWith(2, secondContext, true);
+      expect(createDataSource).toHaveBeenNthCalledWith(
+        2,
+        secondContext,
+        true,
+        false,
+      );
       expect(secondProps.dataSource).toBe(fakeDataSource);
 
-      // A general query without an explicit opt-in skips the Azure scan, so
-      // it never triggers ARM token acquisition in the Copilot host.
+      // A general query without an explicit opt-in still scans Azure by
+      // default; ARM failures are isolated as scan warnings.
       const thirdContext = createContext();
       const third = new PermissionAuditCopilotComponent();
       await thirdContext.initializeAsync(third, {});
-      expect(createDataSource).toHaveBeenNthCalledWith(3, thirdContext, false);
+      expect(createDataSource).toHaveBeenNthCalledWith(
+        3,
+        thirdContext,
+        true,
+        false,
+      );
     });
 
     it("reports configuration failures to the audit app without throwing", async () => {
@@ -352,7 +363,7 @@ describe("PermissionAuditCopilotComponent", () => {
         intent: "auditSummary",
         includeFunctionApps: false,
       });
-      expect(createDataSource).toHaveBeenCalledWith(context, false);
+      expect(createDataSource).toHaveBeenCalledWith(context, false, false);
       expect(props.dataSource).toBe(fakeDataSource);
     });
 
@@ -528,6 +539,98 @@ describe("PermissionAuditCopilotComponent", () => {
       props.onSnapshotLoaded(snapshot);
       await flush();
       expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("snapshot publication concurrency", () => {
+    /** A second, distinct snapshot so the identity latch does not deduplicate. */
+    const refreshed: IAuditSnapshot = {
+      ...snapshot,
+      loadedAt: new Date("2026-12-06T21:00:00.000Z"),
+    };
+
+    it("an older failed delivery does not reset a newer publication's latch", async () => {
+      let rejectFirst: (error: Error) => void = () => undefined;
+      bridge.updateModelContextAsync
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((_resolve, reject) => {
+              rejectFirst = reject;
+            }),
+        )
+        .mockResolvedValueOnce(undefined);
+
+      const props = await initialize();
+      props.onSnapshotLoaded(snapshot); // publication 1, pending
+      props.onSnapshotLoaded(refreshed); // publication 2, resolves
+
+      await flush();
+      // The older delivery fails AFTER the newer one succeeded.
+      rejectFirst(new Error("host unreachable"));
+      await flush();
+
+      // The stale failure must not clear the latch: the newer snapshot stays
+      // published and is not republished.
+      props.onSnapshotLoaded(refreshed);
+      await flush();
+      expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(2);
+    });
+
+    it("a newer snapshot supersedes an older pending delivery", async () => {
+      let rejectFirst: (error: Error) => void = () => undefined;
+      bridge.updateModelContextAsync
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((_resolve, reject) => {
+              rejectFirst = reject;
+            }),
+        )
+        .mockResolvedValueOnce(undefined);
+
+      const props = await initialize();
+      props.onSnapshotLoaded(snapshot); // publication 1, pending
+      props.onSnapshotLoaded(refreshed); // publication 2, resolves
+
+      await flush();
+      rejectFirst(new Error("host unreachable"));
+      await flush();
+
+      // Only the newer snapshot was published; the stale failure is contained.
+      expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(2);
+      const payload = bridge.updateModelContextAsync.mock
+        .calls[1][0] as ISPCopilotModelContext;
+      expect(
+        (payload.structuredContent as { loadedAt: string }).loadedAt,
+      ).toBe("2026-12-06T21:00:00.000Z");
+    });
+
+    it("teardown during publication contains late failures", async () => {
+      let rejectFirst: (error: Error) => void = () => undefined;
+      bridge.updateModelContextAsync.mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectFirst = reject;
+          }),
+      );
+
+      const component = new PermissionAuditCopilotComponent();
+      await context.initializeAsync(component, {});
+      const props = renderedProps(component);
+      props.onSnapshotLoaded(snapshot);
+
+      // The component is torn down while the delivery is still pending.
+      // _internalHandleTeardownAsync is @internal and stripped from the
+      // published type surface; the SPFx loader triggers it the same way.
+      await (
+        component as unknown as {
+          _internalHandleTeardownAsync(reason?: string): Promise<void>;
+        }
+      )._internalHandleTeardownAsync("test");
+      rejectFirst(new Error("host unreachable"));
+      await flush();
+
+      // The late failure is contained and never throws into the host.
+      expect(consoleError).toHaveBeenCalled();
     });
   });
 });

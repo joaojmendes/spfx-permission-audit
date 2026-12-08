@@ -66,7 +66,8 @@ All properties are optional.
 | `risk`                | `high`, `medium`, `low`                            | Risk level.                                                    |
 | `deploymentStatus`    | `deployed`, `notDeployed`                          | Filter by deployment state.                                    |
 | `functionAppStatus`   | `ok`, `review`, `blocked`, `notSpfx`, `unreadable` | Filter Function Apps by status.                                |
-| `includeFunctionApps` | boolean                                            | Scan Azure Function Apps. Only `functionAppAudit` scans Azure by default; `true` forces the scan for any intent, `false` always skips it. |
+| `includeFunctionApps` | boolean                                            | Scan Azure Function Apps. On by default for every intent; `false` skips the Azure scan. |
+| `includeSiteCatalogs` | boolean                                            | Also scan site collection App Catalogs. Off by default; the tenant App Catalog is always scanned. |
 
 Text values are trimmed, and matching is case-insensitive and by substring. A
 permission matches the scope name or its display name. A resource matches the
@@ -74,17 +75,24 @@ API display name, app ID or any of its aliases.
 
 ### Azure Function App scan
 
-The Azure Resource Manager scan is only initialised for `functionAppAudit`
-requests, or when the tool sets `includeFunctionApps: true`. General
-permission, application and summary queries never request an Azure token, so
-they work even when the embedded Copilot host blocks interactive Azure
-sign-in. An explicit `includeFunctionApps: false` always skips the scan,
-including for `functionAppAudit`.
+The Azure Resource Manager scan is on by default for every intent. An
+explicit `includeFunctionApps: false` skips it. The ARM client is created
+lazily on the first request, so an Azure sign-in failure can never fail the
+audit configuration.
 
 When the scan runs but Azure sign-in or RBAC fails, the rest of the audit
 still completes: the failure is reported as a scan warning, the Azure scan
 status is marked partial, and the audit never reports an incomplete Azure
 scan as successful.
+
+### App Catalog scanning
+
+The tenant App Catalog is always scanned. Site collection App Catalogs are
+skipped by default; set `includeSiteCatalogs: true` (for example when the
+user explicitly asks to include site catalogs) to scan them as well. This
+setting is independent of `includeFunctionApps`. A site catalog that cannot
+be read is reported as a scan issue without losing the tenant catalog
+results.
 
 ## Intents
 
@@ -182,8 +190,8 @@ to:
 
 | Aspect                                   | Web part              | Copilot component                   |
 | ---------------------------------------- | --------------------- | ----------------------------------- |
-| Site collection App Catalogs             | Property pane setting | Always scanned                      |
+| Site collection App Catalogs             | Property pane setting | `includeSiteCatalogs` tool property, off by default |
 | Additional Microsoft default permissions | Property pane setting | Built-in list only                  |
-| Azure Function App scan                  | Property pane setting | `includeFunctionApps` tool property |
+| Azure Function App scan                  | Property pane setting | `includeFunctionApps` tool property, on by default |
 | Initial view                             | Permissions           | From the request                    |
 | Theme                                    | SharePoint site theme | Copilot light or dark theme         |
