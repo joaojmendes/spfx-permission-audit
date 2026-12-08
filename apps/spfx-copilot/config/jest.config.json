@@ -1,0 +1,26 @@
+{
+  // Extends the SPFx rig's Jest configuration and adds mappings for the
+  // internal "@msinternal/*" packages that @microsoft/sp-core-library requires
+  // while loading. The SPFx webpack build externalizes the packages, so they
+  // are absent from node_modules for Jest.
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/jest.config.json",
+  // The SPFx webpack build replaces these compile-time constants via
+  // DefinePlugin (see spfx-heft-plugins WebpackConfigurationGenerator). Jest
+  // runs the compiled lib-commonjs output without webpack, so the constants
+  // must be provided here or @microsoft/sp-diagnostics throws a ReferenceError
+  // while logging.
+  "globals": {
+    "DEBUG": false,
+    "DEPRECATED_UNIT_TEST": false
+  },
+  "setupFiles": ["<rootDir>/config/jest/setup.js"],
+  "moduleNameMapper": {
+    "^@msinternal/ecs-flight$": "<rootDir>/config/jest/msinternal-ecs-flight.js",
+    "^@msinternal/odsp-core-bundle$": "<rootDir>/config/jest/msinternal-odsp-core-bundle.js",
+    "^@msinternal/odsp-datasources/lib/interfaces/ISpPageContext$": "<rootDir>/config/jest/msinternal-odsp-datasources-is-sp-page-context.js",
+    "^@msinternal/sp-safehtml$": "<rootDir>/config/jest/msinternal-sp-safehtml.js",
+    "^@msinternal/sp-telemetry$": "<rootDir>/config/jest/msinternal-sp-telemetry.js",
+    "^@msinternal/utilities-features$": "<rootDir>/config/jest/msinternal-utilities-features.js",
+    "^@msinternal/sp-copilot-bridge-internal$": "<rootDir>/config/jest/msinternal-sp-copilot-bridge-internal.js"
+  }
+}
