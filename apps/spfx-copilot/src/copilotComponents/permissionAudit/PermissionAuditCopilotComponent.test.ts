@@ -277,7 +277,8 @@ describe("PermissionAuditCopilotComponent", () => {
       expect(createDataSource).toHaveBeenCalledWith(context, false);
       expect(props.dataSource).toBe(fakeDataSource);
 
-      // Function Apps are audited unless the tool explicitly opts out.
+      // Only functionAppAudit scans Azure by default; the explicit opt-in
+      // still forces the scan for any intent.
       const secondContext = createContext();
       const second = new PermissionAuditCopilotComponent();
       await secondContext.initializeAsync(second, {
@@ -286,6 +287,13 @@ describe("PermissionAuditCopilotComponent", () => {
       const secondProps = renderedProps(second);
       expect(createDataSource).toHaveBeenNthCalledWith(2, secondContext, true);
       expect(secondProps.dataSource).toBe(fakeDataSource);
+
+      // A general query without an explicit opt-in skips the Azure scan, so
+      // it never triggers ARM token acquisition in the Copilot host.
+      const thirdContext = createContext();
+      const third = new PermissionAuditCopilotComponent();
+      await thirdContext.initializeAsync(third, {});
+      expect(createDataSource).toHaveBeenNthCalledWith(3, thirdContext, false);
     });
 
     it("reports configuration failures to the audit app without throwing", async () => {
@@ -329,18 +337,22 @@ describe("PermissionAuditCopilotComponent", () => {
 
     // Regression: an empty permissionUsage request (what the Copilot Workbench
     // form sends by default) falls back to the auditSummary query, which drops
-    // every incidental filter — including includeFunctionApps. The documented
-    // contract (docs/copilot-agent.md, "Resolving incomplete requests") is that
-    // the whole audit opens, so the Azure scan stays enabled.
-    it("keeps the Azure scan enabled when an empty permissionUsage request falls back to auditSummary", async () => {
+    // the incidental search filters. The documented contract
+    // (docs/copilot-agent.md, "Resolving incomplete requests" and the tool
+    // property table) is that the whole audit opens AND an explicit
+    // includeFunctionApps: false still skips the Azure scan.
+    it("keeps the explicit Azure opt-out when an empty permissionUsage request falls back to auditSummary", async () => {
       const props = await initialize({
         intent: "permissionUsage",
         permission: "",
         resource: "  ",
         includeFunctionApps: false,
       });
-      expect(props.presentation.query).toEqual({ intent: "auditSummary" });
-      expect(createDataSource).toHaveBeenCalledWith(context, true);
+      expect(props.presentation.query).toEqual({
+        intent: "auditSummary",
+        includeFunctionApps: false,
+      });
+      expect(createDataSource).toHaveBeenCalledWith(context, false);
       expect(props.dataSource).toBe(fakeDataSource);
     });
 
@@ -407,7 +419,10 @@ describe("PermissionAuditCopilotComponent", () => {
         selection: undefined,
       });
 
-      // A repeated delivery of the same snapshot is deduplicated.
+      // A repeated delivery of the same snapshot is deduplicated once the
+      // first publication has settled.
+      props.onSnapshotLoaded(snapshot);
+      await flush();
       props.onSnapshotLoaded(snapshot);
       expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(1);
     });
@@ -479,6 +494,40 @@ describe("PermissionAuditCopilotComponent", () => {
 
       expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(1);
       expect(consoleError).toHaveBeenCalled();
+    });
+
+    // Regression: a failed query or a failed model-context publication must
+    // not latch the snapshot as published. The audit app can redeliver the
+    // same snapshot reference (for example after a retry), and the retry has
+    // to reach the bridge.
+    it("publishes the same snapshot again after a failed query", async () => {
+      runAuditQueryMock.mockImplementationOnce(() => {
+        throw new AuditQueryError("An audit intent is required.");
+      });
+      const props = await initialize();
+      props.onSnapshotLoaded(snapshot);
+      expect(bridge.updateModelContextAsync).not.toHaveBeenCalled();
+
+      // The audit app redelivers the same snapshot after a retry.
+      props.onSnapshotLoaded(snapshot);
+      expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(1);
+      expect(runAuditQueryMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("publishes the same snapshot again after a failed model context delivery", async () => {
+      bridge.updateModelContextAsync.mockRejectedValueOnce(
+        new Error("host unreachable"),
+      );
+      const props = await initialize();
+      props.onSnapshotLoaded(snapshot);
+      await flush();
+      expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(1);
+
+      // The failed delivery must not latch: redelivery of the same snapshot
+      // reference retries the publication.
+      props.onSnapshotLoaded(snapshot);
+      await flush();
+      expect(bridge.updateModelContextAsync).toHaveBeenCalledTimes(2);
     });
   });
 });

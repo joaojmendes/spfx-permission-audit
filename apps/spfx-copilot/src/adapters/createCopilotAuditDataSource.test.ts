@@ -123,18 +123,105 @@ describe("createCopilotAuditDataSource", () => {
     });
   });
 
-  it("creates the ARM requester against the Azure resource URL", async () => {
+  it("creates the ARM requester lazily, on the first request", async () => {
     const options = await buildOptions();
+    // The client is created on the first request so an Azure sign-in failure
+    // can never fail the audit configuration.
+    expect(clients.aadGetClient).not.toHaveBeenCalled();
+    expect(options.arm).toBeDefined();
+
+    clients.aadGet.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "func-1" }),
+    });
+    await (options.arm as IArmRequester).get(
+      "https://management.azure.com/subscriptions",
+    );
     expect(clients.aadGetClient).toHaveBeenCalledWith(
       "https://management.azure.com",
     );
-    expect(options.arm).toBeDefined();
   });
 
   it("omits the ARM requester when Function Apps are excluded", async () => {
     const options = await buildOptions(false);
     expect(clients.aadGetClient).not.toHaveBeenCalled();
     expect(options.arm).toBeUndefined();
+  });
+
+  it("keeps the audit configuration when ARM client creation fails", async () => {
+    clients.aadGetClient.mockRejectedValue(
+      new Error("popup_window_error: https://aka.ms/msal.js.errors"),
+    );
+    // The configuration succeeds even though the Azure client cannot be created.
+    const options = await buildOptions();
+    expect(options.arm).toBeDefined();
+
+    const error = await captureFailure(() =>
+      (options.arm as IArmRequester).get("url"),
+    );
+    expect(error).toBeInstanceOf(AuditRequestError);
+    expect(error.message).toContain("popup_window_error");
+    expect(error.message).toContain("Function App scanning is unavailable");
+  });
+
+  it("retries ARM client creation after a failure", async () => {
+    clients.aadGetClient
+      .mockRejectedValueOnce(new Error("transient failure"))
+      .mockResolvedValue({ get: clients.aadGet, post: clients.aadPost });
+    clients.aadGet.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "func-1" }),
+    });
+    const arm = (await buildOptions()).arm as IArmRequester;
+
+    await expect(arm.get("url")).rejects.toThrow("transient failure");
+    await expect(arm.get("url")).resolves.toEqual({ id: "func-1" });
+    expect(clients.aadGetClient).toHaveBeenCalledTimes(2);
+  });
+
+  it("arm requester flags an Azure RBAC denial", async () => {
+    const options = await buildOptions();
+    clients.aadGet.mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: "Forbidden",
+      json: async () => ({
+        error: { message: "The client does not have authorization." },
+      }),
+    });
+
+    const error = await captureFailure(() =>
+      (options.arm as IArmRequester).get("url"),
+    );
+    expect(error).toBeInstanceOf(AuditRequestError);
+    expect(error.status).toBe(403);
+    expect(error.message).toContain("Azure RBAC denied");
+    expect(error.message).toContain("The client does not have authorization.");
+  });
+
+  it("arm requester classifies network and CORS failures", async () => {
+    const options = await buildOptions();
+    clients.aadGet.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const error = await captureFailure(() =>
+      (options.arm as IArmRequester).get("url"),
+    );
+    expect(error).toBeInstanceOf(AuditRequestError);
+    expect(error.message).toContain("network or CORS error");
+  });
+
+  it("arm requester classifies consent and Conditional Access challenges", async () => {
+    const options = await buildOptions();
+    clients.aadGetClient.mockRejectedValue(
+      new Error("AADSTS65001: The user or administrator has not consented."),
+    );
+
+    const error = await captureFailure(() =>
+      (options.arm as IArmRequester).get("url"),
+    );
+    expect(error).toBeInstanceOf(AuditRequestError);
+    expect(error.message).toContain("AADSTS65001");
+    expect(error.message).toContain("administrator action");
   });
 
   it("graph requester returns successful responses", async () => {

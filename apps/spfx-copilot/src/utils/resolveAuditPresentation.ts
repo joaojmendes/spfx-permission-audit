@@ -106,7 +106,9 @@ export function resolveAuditPresentation(
   )
     return {
       initialState: { view: "permissions" },
-      query: { intent: "auditSummary" },
+      // The fallback only drops the incidental search filters; an explicit
+      // includeFunctionApps opt-out still governs the Azure scan.
+      query: { intent: "auditSummary", includeFunctionApps: source.includeFunctionApps },
     };
   const query: IAuditQuery = {
     intent: resolveIntent(filters, source.intent),

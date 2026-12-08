@@ -66,11 +66,25 @@ All properties are optional.
 | `risk`                | `high`, `medium`, `low`                            | Risk level.                                                    |
 | `deploymentStatus`    | `deployed`, `notDeployed`                          | Filter by deployment state.                                    |
 | `functionAppStatus`   | `ok`, `review`, `blocked`, `notSpfx`, `unreadable` | Filter Function Apps by status.                                |
-| `includeFunctionApps` | boolean                                            | Scan Azure Function Apps. Default `true`; `false` skips Azure. |
+| `includeFunctionApps` | boolean                                            | Scan Azure Function Apps. Only `functionAppAudit` scans Azure by default; `true` forces the scan for any intent, `false` always skips it. |
 
 Text values are trimmed, and matching is case-insensitive and by substring. A
 permission matches the scope name or its display name. A resource matches the
 API display name, app ID or any of its aliases.
+
+### Azure Function App scan
+
+The Azure Resource Manager scan is only initialised for `functionAppAudit`
+requests, or when the tool sets `includeFunctionApps: true`. General
+permission, application and summary queries never request an Azure token, so
+they work even when the embedded Copilot host blocks interactive Azure
+sign-in. An explicit `includeFunctionApps: false` always skips the scan,
+including for `functionAppAudit`.
+
+When the scan runs but Azure sign-in or RBAC fails, the rest of the audit
+still completes: the failure is reported as a scan warning, the Azure scan
+status is marked partial, and the audit never reports an incomplete Azure
+scan as successful.
 
 ## Intents
 

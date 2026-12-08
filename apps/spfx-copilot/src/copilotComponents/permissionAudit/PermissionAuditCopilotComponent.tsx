@@ -19,6 +19,7 @@ import type { IAuditModelContextUpdate } from "../../models/AuditBridgeModels";
 import * as strings from "PermissionAuditCopilotComponentStrings";
 import { buildAuditModelContext } from "../../utils/buildAuditModelContext";
 import { resolveAuditPresentation } from "../../utils/resolveAuditPresentation";
+import { resolveFunctionAppScan } from "../../utils/resolveFunctionAppScan";
 
 export default class PermissionAuditCopilotComponent extends BaseCopilotComponent<IPermissionAuditCopilotComponentProperties> {
   private _root: Root | undefined;
@@ -61,10 +62,10 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
   private async _configure(): Promise<void> {
     this._configurationError = undefined;
     try {
+      const { query } = resolveAuditPresentation(this.properties);
       this._dataSource = await createCopilotAuditDataSource(
         this.context,
-        resolveAuditPresentation(this.properties).query.includeFunctionApps !==
-          false,
+        resolveFunctionAppScan(query),
       );
     } catch (error) {
       this._dataSource = undefined;
@@ -95,6 +96,8 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
 
   /** Shares the deterministic answer to the request with Copilot. */
   private readonly _handleSnapshot = (snapshot: IAuditSnapshot): void => {
+    // Latch synchronously so a redelivered snapshot is deduplicated while the
+    // first publication is still in flight.
     if (snapshot === this._snapshot) return;
     this._snapshot = snapshot;
     let update: IAuditModelContextUpdate;
@@ -102,6 +105,9 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
       const { query } = resolveAuditPresentation(this.properties);
       update = buildAuditModelContext(runAuditQuery(snapshot, query));
     } catch (error) {
+      // A failed query must not latch: the audit app can redeliver the same
+      // snapshot reference after a retry.
+      this._snapshot = undefined;
       console.error("Permission Audit query failed.", error);
       return;
     }
@@ -111,6 +117,9 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
         structuredContent: update.structuredContent,
       })
       .catch((error) => {
+        // A failed delivery must not latch either, so the same snapshot can be
+        // republished after a retry.
+        this._snapshot = undefined;
         console.error("Permission Audit model context update failed.", error);
       });
   };

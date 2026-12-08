@@ -2,7 +2,8 @@
 // audit app wrapper: overview vs workspace, layout sizing and theme mapping.
 // The heavy audit UI and controls packages are mocked at their boundaries so
 // only PermissionAudit's own host-context logic is exercised, through real
-// React rendering.
+// React rendering. AuditApp itself is a mock, so the tests below assert that
+// PermissionAudit forwards its props (data source, error, callbacks) to it.
 //
 // NOTE: the rig runs the compiled lib-commonjs output without a transform, so
 // jest.mock() is not hoisted; the module under test is loaded through a

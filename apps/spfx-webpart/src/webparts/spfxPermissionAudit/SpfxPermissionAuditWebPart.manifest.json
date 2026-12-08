@@ -19,7 +19,7 @@
       },
       "iconImageUrl": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgdmlld0JveD0iMCAwIDk2IDk2Ij48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImJhY2tncm91bmQiIHgxPSIwIiB5MT0iMCIgeDI9Ijk2IiB5Mj0iOTYiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyODg2REUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwRjU0OEMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIyMiIgZmlsbD0idXJsKCNiYWNrZ3JvdW5kKSIvPjxwYXRoIGQ9Ik00OCAxNyA3MiAyNnYxOGMwIDE2LjQtMTAuMiAyOC45LTI0IDM0LjVDMzQuMiA3Mi45IDI0IDYwLjQgMjQgNDRWMjZaIiBmaWxsPSIjRkZGRkZGIi8+PGNpcmNsZSBjeD0iNDgiIGN5PSI0MyIgcj0iNy41IiBmaWxsPSIjMEY2Q0JEIi8+PHBhdGggZD0iTTQ0LjIgNDcuNWg3LjZsMi4yIDE1aC0xMloiIGZpbGw9IiMwRjZDQkQiLz48L3N2Zz4=",
       "properties": {
-        "includeSiteCatalogs": true,
+        "includeSiteCatalogs": false,
         "scanFunctionApps": true,
         "additionalDefaultScopes": ""
       }

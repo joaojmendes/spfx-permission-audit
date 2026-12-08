@@ -14,7 +14,7 @@ import {
   type IArmRequester,
   type IHttpRequester,
 } from "@spfx-permission-audit/audit-services";
-import type { IGraphError } from "../models/AuditAdapterModels";
+import type { IArmError, IGraphError } from "../models/AuditAdapterModels";
 
 function graphError(error: unknown): AuditRequestError {
   const failure = (error ?? {}) as IGraphError;
@@ -88,33 +88,111 @@ async function armResponse<T>(response: HttpClientResponse): Promise<T> {
     } catch {
       // Preserve the HTTP status when the response body is unreadable.
     }
+    if (response.status === 403) {
+      message = `Azure RBAC denied the request (403): ${message}. Function App scanning is unavailable without an Azure role assignment, such as Reader.`;
+    }
     throw new AuditRequestError(message, response.status);
   }
   return (await response.json()) as T;
 }
 
-async function createArmRequester(
-  context: CopilotComponentContext,
-): Promise<IArmRequester> {
-  const client = await context.aadHttpClientFactory.getClient(ARM_URL);
+/**
+ * Classifies ARM failures so the scan warning says what went wrong: a popup
+ * blocked by the Copilot host, a cancelled sign-in, a consent or Conditional
+ * Access challenge, or a network/CORS problem. Only error codes and messages
+ * are used; tokens, Authorization headers and response bodies are never
+ * logged or embedded.
+ */
+function armError(error: unknown): AuditRequestError {
+  if (error instanceof AuditRequestError) return error;
+  const failure = (error ?? {}) as IArmError;
+  const code = failure.errorCode ?? "";
+  const message =
+    typeof error === "string"
+      ? error
+      : (failure.message ?? failure.errorMessage ?? "");
+  const text = `${code} ${message}`.toLowerCase();
+
+  if (code === "popup_window_error" || text.includes("popup")) {
+    return new AuditRequestError(
+      "Azure sign-in could not open a popup window in the Microsoft 365 Copilot host (MSAL popup_window_error). Function App scanning is unavailable in this host.",
+    );
+  }
+  if (code === "user_cancelled") {
+    return new AuditRequestError(
+      "Azure sign-in was cancelled. Function App scanning is unavailable until the Azure Resource Manager permission is granted.",
+    );
+  }
+  const aadsts = message.match(/AADSTS\d+/);
+  if (
+    code === "consent_required" ||
+    code === "interaction_required" ||
+    aadsts
+  ) {
+    return new AuditRequestError(
+      `Azure sign-in needs administrator action${aadsts ? ` (${aadsts[0]})` : code ? ` (${code})` : ""}: ${message || "consent or Conditional Access challenge"}. Function App scanning is unavailable until the Azure Resource Manager user_impersonation permission is approved or the policy is satisfied.`,
+    );
+  }
+  if (
+    text.includes("failed to fetch") ||
+    text.includes("networkerror") ||
+    text.includes("cors") ||
+    text.includes("load failed")
+  ) {
+    return new AuditRequestError(
+      "The Azure Resource Manager request could not reach the service (network or CORS error). Function App scanning is unavailable.",
+    );
+  }
+  return new AuditRequestError(
+    message || code || "Azure Resource Manager request failed.",
+  );
+}
+
+function createArmRequester(context: CopilotComponentContext): IArmRequester {
+  // AadHttpClient acquires its token on the first request, and in the
+  // embedded Copilot host that acquisition can fail (for example, an MSAL
+  // popup_window_error). Creating the client lazily keeps such a failure
+  // inside the Function App scan, where loadSnapshot reports it as a
+  // warning, instead of failing the whole audit configuration.
+  let clientPromise: Promise<AadHttpClient> | undefined;
+  const getClient = (): Promise<AadHttpClient> => {
+    clientPromise ??= context.aadHttpClientFactory
+      .getClient(ARM_URL)
+      .catch((error: unknown) => {
+        // A failed client creation is retried with the next request.
+        clientPromise = undefined;
+        throw armError(error);
+      });
+    return clientPromise;
+  };
   return {
     async get<T>(url: string, signal?: AbortSignal): Promise<T> {
-      return armResponse<T>(
-        await client.get(url, AadHttpClient.configurations.v1, { signal }),
-      );
+      try {
+        return armResponse<T>(
+          await (await getClient()).get(url, AadHttpClient.configurations.v1, {
+            signal,
+          }),
+        );
+      } catch (error) {
+        throw armError(error);
+      }
     },
     async post<T>(
       url: string,
       body: unknown,
       signal?: AbortSignal,
     ): Promise<T> {
-      return armResponse<T>(
-        await client.post(url, AadHttpClient.configurations.v1, {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal,
-        }),
-      );
+      try {
+        return armResponse<T>(
+          await (await getClient()).post(url, AadHttpClient.configurations.v1, {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            signal,
+          }),
+        );
+      } catch (error) {
+        throw armError(error);
+      }
     },
   };
 }
@@ -123,14 +201,13 @@ export async function createCopilotAuditDataSource(
   context: CopilotComponentContext,
   includeFunctionApps: boolean = true,
 ): Promise<IAuditDataSource> {
-  const [graph, arm] = await Promise.all([
-    createGraphRequester(context),
-    includeFunctionApps ? createArmRequester(context) : undefined,
-  ]);
+  const graph = await createGraphRequester(context);
   return createAuditDataSource({
     graph,
     sharePoint: createSharePointRequester(context),
-    arm,
+    // The ARM client is created lazily on the first request, so an Azure
+    // sign-in failure can never fail this configuration.
+    arm: includeFunctionApps ? createArmRequester(context) : undefined,
     webAbsoluteUrl: context.pageContext.web.absoluteUrl,
     tenantId: context.pageContext.aadInfo.tenantId.toString(),
     accountName: context.pageContext.user.loginName,
