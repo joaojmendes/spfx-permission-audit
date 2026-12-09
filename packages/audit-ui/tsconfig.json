@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "target": "es5",
+    "ignoreDeprecations": "6.0",
     "module": "esnext",
     "moduleResolution": "node",
     "jsx": "react",
@@ -14,7 +15,7 @@
     "sourceMap": true,
     "inlineSources": true,
     "types": [],
-    "baseUrl": ".",
+
     "paths": {
       "@spteck/spfx-react-controls/spfx": [
         "./node_modules/@spteck/spfx-react-controls/dist/spfx"

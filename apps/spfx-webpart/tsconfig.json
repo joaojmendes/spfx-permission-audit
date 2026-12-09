@@ -1,8 +1,12 @@
 {
   "extends": "./node_modules/@microsoft/spfx-web-build-rig/profiles/default/tsconfig-base.json",
   "compilerOptions": {
+    // Required by the shared build rig: it still compiles with
+    // moduleResolution=node10 and target=ES5, which TypeScript 6.x flags
+    // as deprecated (to be removed in TypeScript 7.0). See https://aka.ms/ts6
+    "ignoreDeprecations": "6.0",
     "lib": ["dom", "es2020", "es2021.intl"],
-    "baseUrl": ".",
+
     "paths": {
       "@spteck/spfx-react-controls/spfx": [
         "./node_modules/@spteck/spfx-react-controls/dist/spfx"
