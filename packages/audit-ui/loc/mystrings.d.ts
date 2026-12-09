@@ -160,6 +160,10 @@ declare interface IAuditUiStrings {
     FunctionScanOffDescription: string;
     FunctionScanErrorTitle: string;
     FunctionScanErrorGuidance: string;
+    FunctionScanHostSignInGuidance: string;
+    FunctionScanCancelledGuidance: string;
+    FunctionScanAdminConsentGuidance: string;
+    FunctionScanNetworkGuidance: string;
     NoFunctionAppsTitle: string;
     NoFunctionAppsDescription: string;
     ScanIssuesTitle: string;

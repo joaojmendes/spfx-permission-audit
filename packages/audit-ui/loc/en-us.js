@@ -187,6 +187,14 @@ define([], function () {
       FunctionScanErrorTitle: "Azure Function Apps couldn't be scanned",
       FunctionScanErrorGuidance:
         "Approve the 'Azure Resource Manager, user_impersonation' request for this solution in SharePoint admin center > Advanced > API access, and check that your account has the Azure Reader role on the subscriptions.",
+      FunctionScanHostSignInGuidance:
+        "The Azure sign-in popup could not be opened in this host, so no Azure permissions were checked. This is not a permissions problem. Retry the scan; if it keeps failing the host may block sign-in popups.",
+      FunctionScanCancelledGuidance:
+        "The Azure sign-in was cancelled before it finished, so no Azure permissions were checked. Retry and complete the sign-in prompt to scan Azure.",
+      FunctionScanAdminConsentGuidance:
+        "Azure sign-in requires administrator action before the scan can run. A SharePoint or Azure administrator must approve the pending requests or satisfy the conditional access policy, then retry.",
+      FunctionScanNetworkGuidance:
+        "The Azure service could not be reached, so no Azure permissions were checked. Check your network or proxy and retry the scan.",
       NoFunctionAppsTitle: "No Function Apps found",
       NoFunctionAppsDescription:
         "No Function Apps were found in the Azure subscriptions your account can read. The Azure Reader role on the subscriptions or a management group is required.",

@@ -59,6 +59,7 @@ export function AuditApp(props: IAuditAppProps): React.ReactElement {
                 layout={layout}
                 focus={initialState.focus}
                 variant={variant}
+                hideFunctions={props.hideFunctions}
                 onExpand={props.onExpand}
                 onSnapshotLoaded={props.onSnapshotLoaded}
               />

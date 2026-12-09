@@ -59,8 +59,10 @@ authorization mutations are performed.
 
 The agent audits delegated grants held by the SharePoint Online Web Client
 Extensibility service principal and correlates them with readable SPFx App
-Catalog packages. The Azure Function App scan is on by default for every
-intent; `includeFunctionApps: false` skips it. The tenant App Catalog is
+Catalog packages. The Azure Function App scan is off by default in the Copilot
+component because the production Microsoft 365 Copilot host blocks the
+interactive Azure sign-in popup; `includeFunctionApps: true` enables it. The
+tenant App Catalog is
 always scanned; site collection App Catalogs are only scanned when the tool
 sets `includeSiteCatalogs: true`. An Azure sign-in or RBAC failure is
 reported as a scan warning and never blocks the Graph and SharePoint audit.

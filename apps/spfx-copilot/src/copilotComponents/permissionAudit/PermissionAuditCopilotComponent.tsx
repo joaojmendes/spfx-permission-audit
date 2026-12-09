@@ -20,6 +20,7 @@ import * as strings from "PermissionAuditCopilotComponentStrings";
 import { buildAuditModelContext } from "../../utils/buildAuditModelContext";
 import { resolveAuditPresentation } from "../../utils/resolveAuditPresentation";
 import { resolveFunctionAppScan } from "../../utils/resolveFunctionAppScan";
+import { isArmScanSkippedForDiagnostics } from "../../utils/resolveArmDiagnostic";
 
 export default class PermissionAuditCopilotComponent extends BaseCopilotComponent<IPermissionAuditCopilotComponentProperties> {
   private _root: Root | undefined;
@@ -31,8 +32,17 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
   private _publication = 0;
   /** Set by onTeardown so late completions never touch a torn-down component. */
   private _disposed = false;
+  /**
+   * Serialises updateModelContextAsync deliveries so the host can never
+   * observe an older publication completing after a newer one.
+   */
+  private _publishQueue: Promise<void> = Promise.resolve();
 
   protected async onInit(): Promise<void> {
+    // A host may fire the previous lifecycle's teardown after this instance
+    // initialized (for example when re-initializing over a torn-down frame),
+    // so every init re-arms the publication state.
+    this._disposed = false;
     // The component owns its frame; the default body margin would add scrollbars.
     this.context.domElement.ownerDocument.body.style.margin = "0";
     this._formatter = new Intl.DateTimeFormat(
@@ -68,10 +78,17 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
     this._configurationError = undefined;
     try {
       const { query } = resolveAuditPresentation(this.properties);
+      // Two independent diagnostic switches: the tool property and the
+      // ?armDiagnostics=skip iframe URL flag (shareable from the browser).
+      // Either one skips only the Azure scan; Graph and SharePoint continue.
+      const armDiagnosticSkip =
+        this.properties.disableAzureScanDiagnostics === true ||
+        isArmScanSkippedForDiagnostics(window.location.search);
       this._dataSource = await createCopilotAuditDataSource(
         this.context,
         resolveFunctionAppScan(query),
         this.properties.includeSiteCatalogs ?? false,
+        armDiagnosticSkip,
       );
     } catch (error) {
       this._dataSource = undefined;
@@ -124,17 +141,30 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
       console.error("Permission Audit query failed.", error);
       return;
     }
-    this.context.copilotBridge
-      .updateModelContextAsync({
-        content: [createCopilotTextContent(update.text)],
-        structuredContent: update.structuredContent,
-      })
-      .catch((error) => {
-        // A failed delivery must not latch either, so the same snapshot can be
-        // republished after a retry — but only while this publication is still
-        // the newest one and the component is alive.
-        if (isCurrent()) this._snapshot = undefined;
-        console.error("Permission Audit model context update failed.", error);
-      });
+    
+    // Sequence numbers alone cannot stop two in-flight updateModelContextAsync
+    // calls from completing out of order on the host side (the second call can
+    // settle before the first). Serialize deliveries through a promise chain
+    // so only one host publication is ever outstanding. A queued publication
+    // that has been superseded, or that runs after teardown, is skipped.
+    this._publishQueue = this._publishQueue.then(() => {
+    
+      if (!isCurrent()) return undefined;
+      return this.context.copilotBridge
+        .updateModelContextAsync({
+          content: [createCopilotTextContent(update.text)],
+          structuredContent: update.structuredContent,
+        })
+        .catch((error) => {
+          // A failed delivery must not latch either, so the same snapshot can
+          // be republished after a retry — but only while this publication is
+          // still the newest one and the component is alive.
+          if (isCurrent()) this._snapshot = undefined;
+          console.error(
+            "Permission Audit model context update failed.",
+            error,
+          );
+        });
+    });
   };
 }

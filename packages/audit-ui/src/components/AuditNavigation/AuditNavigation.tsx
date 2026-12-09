@@ -46,11 +46,15 @@ export function AuditNavigation({
   compact,
   selected,
   counts,
+  hiddenViews,
   catalogCount,
   onSelect,
   onClose,
 }: IAuditNavigationProps): React.ReactElement {
   const styles = useAuditNavigationStyles();
+  const visibleViews = hiddenViews
+    ? views.filter((view) => !hiddenViews.includes(view))
+    : views;
   return (
     <NavDrawer
       id={id}
@@ -88,7 +92,7 @@ export function AuditNavigation({
       <NavDrawerBody className={styles.body}>
         <nav aria-label={strings.Ui.Navigation}>
           <NavSectionHeader>{strings.Ui.AuditSection}</NavSectionHeader>
-          {views.map((view) => {
+          {visibleViews.map((view) => {
             const count = counts?.[view];
             return (
               <NavItem

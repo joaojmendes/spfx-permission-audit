@@ -28,6 +28,7 @@ import {
 } from "../../atoms/auditState";
 import {
   FUNCTION_RANKS,
+  classifyAzureScanFailure,
   createCsv,
   filterFunctionApps,
   sortBy,
@@ -63,6 +64,25 @@ const listStyles: IDetailsListStyles = {
 };
 const getKey = (item: IFunctionAppRow): string => item.id;
 const NO_APPS: readonly IFunctionAppRow[] = [];
+
+// Permission-approval guidance is only correct for consent/admin failures.
+// Host popup blocks, cancellations and network errors get their own message
+// so the UI never advises granting roles for a failure that is not a
+// permissions problem.
+const azureScanFailureGuidance = (error: string | undefined): string => {
+  switch (classifyAzureScanFailure(error)) {
+    case "host_sign_in":
+      return strings.Ui.FunctionScanHostSignInGuidance;
+    case "sign_in_cancelled":
+      return strings.Ui.FunctionScanCancelledGuidance;
+    case "admin_consent":
+      return strings.Ui.FunctionScanErrorGuidance;
+    case "network":
+      return strings.Ui.FunctionScanNetworkGuidance;
+    default:
+      return strings.Ui.FunctionScanErrorGuidance;
+  }
+};
 
 const apiScopes = (row: IFunctionAppRow): string =>
   row.apis
@@ -235,7 +255,7 @@ export function FunctionAppsView({
               : strings.Ui.FunctionScanOffTitle}
           </MessageBarTitle>
           {scan
-            ? `${strings.Ui.FunctionScanErrorGuidance} (${scan.error})`
+            ? `${azureScanFailureGuidance(scan.error)} (${scan.error})`
             : strings.Ui.FunctionScanOffDescription}
         </MessageBarBody>
         {scan && (

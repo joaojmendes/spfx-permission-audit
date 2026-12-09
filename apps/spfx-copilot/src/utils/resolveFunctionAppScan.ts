@@ -3,11 +3,13 @@ import type { IAuditQuery } from "@spfx-permission-audit/audit-core";
 /**
  * Decides whether a Copilot request initialises the Azure Resource Manager
  * scan. An explicit includeFunctionApps always wins. Otherwise the scan is
- * ON by default for every intent (product decision: the Azure scan must
- * always be active unless explicitly disabled). ARM failures are isolated
- * by the lazy client and reported as scan warnings, so an unavailable
- * Azure sign-in never breaks the Graph/SharePoint audit.
+ * OFF by default in the Copilot component (product decision): the production
+ * Copilot webview blocks interactive MSAL popups (popup_window_error), so
+ * ARM token acquisition fails there for every hosted user. When off, no ARM
+ * client is created, no Azure sign-in prompt can appear, the audit UI hides
+ * the Function Apps surface entirely, and no scan-off banner is shown.
+ * Graph and SharePoint continue unaffected.
  */
 export function resolveFunctionAppScan(query: IAuditQuery): boolean {
-  return query.includeFunctionApps ?? true;
+  return query.includeFunctionApps ?? false;
 }

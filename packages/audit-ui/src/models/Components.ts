@@ -53,6 +53,8 @@ export interface IAuditNavigationProps {
   compact: boolean;
   selected: AuditView;
   counts?: Readonly<Partial<Record<AuditView, number>>>;
+  /** Views hidden from the navigation (e.g. "functions" when ARM is off). */
+  hiddenViews?: readonly AuditView[];
   catalogCount?: number;
   onSelect: (view: AuditView) => void;
   onClose: () => void;
@@ -77,6 +79,8 @@ export interface IAuditWorkspaceProps {
   /** Opens the details of the single item this query matches. */
   focus?: IAuditQuery;
   variant?: AuditVariant;
+  /** Hides the Azure Function Apps surface when the ARM scan is off. */
+  hideFunctions?: boolean;
   onExpand?: () => void;
   onSnapshotLoaded?: (snapshot: IAuditSnapshot) => void;
 }
@@ -90,6 +94,8 @@ export interface IAuditShellProps {
   roles: readonly string[];
   formatDate: (value: Date | string) => string;
   layout?: IAppLayoutOptions;
+  /** Hides the Azure Function Apps surface when the ARM scan is off. */
+  hideFunctions?: boolean;
 }
 
 export interface IAuditOverviewProps {

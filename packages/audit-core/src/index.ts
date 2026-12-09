@@ -6,3 +6,4 @@ export * from "./classification/risk";
 export * from "./queries/runAuditQuery";
 export * from "./utils/functionApps";
 export * from "./utils/permissions";
+export * from "./utils/scanFailures";

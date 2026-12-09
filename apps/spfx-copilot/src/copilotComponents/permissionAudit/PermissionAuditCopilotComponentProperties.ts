@@ -56,6 +56,12 @@ const propertiesSchema: z.ZodType<IPermissionAuditCopilotComponentProperties> =
     .describe(
       "Whether to also scan site collection App Catalogs. Defaults to false; the tenant App Catalog is always scanned.",
     ),
+  disableAzureScanDiagnostics: z
+    .boolean()
+    .optional()
+    .describe(
+      "Diagnostic override that skips the Azure Resource Manager scan for this invocation while Graph and SharePoint still run. Defaults to false.",
+    ),
   });
 
 export default z.toJSONSchema(propertiesSchema, { target: "draft-7" });

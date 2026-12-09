@@ -66,7 +66,7 @@ All properties are optional.
 | `risk`                | `high`, `medium`, `low`                            | Risk level.                                                    |
 | `deploymentStatus`    | `deployed`, `notDeployed`                          | Filter by deployment state.                                    |
 | `functionAppStatus`   | `ok`, `review`, `blocked`, `notSpfx`, `unreadable` | Filter Function Apps by status.                                |
-| `includeFunctionApps` | boolean                                            | Scan Azure Function Apps. On by default for every intent; `false` skips the Azure scan. |
+| `includeFunctionApps` | boolean                                            | Scan Azure Function Apps. Off by default in the Copilot component; `true` enables the Azure scan. |
 | `includeSiteCatalogs` | boolean                                            | Also scan site collection App Catalogs. Off by default; the tenant App Catalog is always scanned. |
 
 Text values are trimmed, and matching is case-insensitive and by substring. A
@@ -75,10 +75,16 @@ API display name, app ID or any of its aliases.
 
 ### Azure Function App scan
 
-The Azure Resource Manager scan is on by default for every intent. An
-explicit `includeFunctionApps: false` skips it. The ARM client is created
-lazily on the first request, so an Azure sign-in failure can never fail the
-audit configuration.
+The Azure Resource Manager scan is **off by default** in the Copilot
+component: the production Microsoft 365 Copilot host renders the component in
+a web view that blocks the interactive Azure sign-in popup, so the scan
+cannot authenticate there (`popup_window_error`). When it is off, the
+Functions view is hidden in the component and the `functionAppAudit` intent
+returns an empty result with an explanation. Set `includeFunctionApps: true`
+to enable the scan; in the SharePoint web part the scan stays on by default
+because popups work in a regular browser. The ARM client is created lazily on
+the first request, so an Azure sign-in failure can never fail the audit
+configuration.
 
 When the scan runs but Azure sign-in or RBAC fails, the rest of the audit
 still completes: the failure is reported as a scan warning, the Azure scan
@@ -192,6 +198,6 @@ to:
 | ---------------------------------------- | --------------------- | ----------------------------------- |
 | Site collection App Catalogs             | Property pane setting | `includeSiteCatalogs` tool property, off by default |
 | Additional Microsoft default permissions | Property pane setting | Built-in list only                  |
-| Azure Function App scan                  | Property pane setting | `includeFunctionApps` tool property, on by default |
+| Azure Function App scan                  | Property pane setting, on by default | `includeFunctionApps` tool property, off by default (view hidden when off) |
 | Initial view                             | Permissions           | From the request                    |
 | Theme                                    | SharePoint site theme | Copilot light or dark theme         |

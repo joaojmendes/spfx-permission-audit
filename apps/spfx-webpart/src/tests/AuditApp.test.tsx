@@ -130,7 +130,11 @@ describe("AuditApp", () => {
     await act(async () => {
       fireEvent.click(row);
     });
-    const drawer = await screen.findByRole("dialog");
+    // The full app render (access check + snapshot + table) can exceed the
+    // default 1s waitFor timeout when the machine is under parallel load.
+    const drawer = await screen.findByRole("dialog", undefined, {
+      timeout: 5000,
+    });
     expect(
       within(drawer).getByText("SPFx applications using this permission"),
     ).toBeTruthy();

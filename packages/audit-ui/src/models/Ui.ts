@@ -30,6 +30,11 @@ export interface IAuditAppProps {
   layout?: IAppLayoutOptions;
   /** Defaults to the whole app ("workspace"). */
   variant?: AuditVariant;
+  /**
+   * Hides the Azure Function Apps surface (navigation tab and view) when the
+   * host runs without the ARM scan. No scan-off banner is shown.
+   */
+  hideFunctions?: boolean;
   /** Called when the overview asks to open the full audit. */
   onExpand?: () => void;
   onSnapshotLoaded?: (snapshot: IAuditSnapshot) => void;

@@ -25,7 +25,7 @@ import {
 } from "@fluentui/react-icons";
 import * as strings from "AuditUiStrings";
 import { runAuditQuery } from "@spfx-permission-audit/audit-core";
-import type { IPermissionRow } from "../../models/Audit";
+import type { IFunctionAppRow, IPermissionRow } from "../../models/Audit";
 import type {
   IAuditContentProps,
   IAuditShellProps,
@@ -66,6 +66,7 @@ function AuditShell({
   roles,
   formatDate,
   layout: layoutOptions,
+  hideFunctions,
 }: IAuditShellProps): React.ReactElement {
   const shell = React.useRef<HTMLElement>(null);
   const navigationToggle = React.useRef<HTMLButtonElement>(null);
@@ -99,7 +100,16 @@ function AuditShell({
     setRequestedPermission(permission);
     setView("permissions");
   };
+  const openFunctionApp = (app: IFunctionAppRow): void => {
+    if (hideFunctions) return;
+    setRequestedFunctionApp(app);
+    setView("functions");
+  };
   const snapshot = data.snapshot;
+  // When the Azure surface is hidden, never render the functions view even
+  // if the view state points there (e.g. a focus request from a query).
+  const effectiveView =
+    hideFunctions && view === "functions" ? "permissions" : view;
 
   return (
     <main ref={shell} className={styles.root}>
@@ -107,7 +117,8 @@ function AuditShell({
         id={navigationId}
         open={layout.navigationOpen}
         compact={layout.compact}
-        selected={view}
+        selected={effectiveView}
+        hiddenViews={hideFunctions ? ["functions"] : undefined}
         counts={
           snapshot
             ? {
@@ -257,15 +268,15 @@ function AuditShell({
           )}
           <div className={workspace.heading}>
             <span className={workspace.headingIcon} aria-hidden="true">
-              {viewIcons[view]}
+              {viewIcons[effectiveView]}
             </span>
             <Title2 as="h2" className={workspace.headingTitle}>
-              {viewLabels[view]}
+              {viewLabels[effectiveView]}
             </Title2>
           </div>
           {!snapshot ? (
             <DirectoryLoadingSkeleton />
-          ) : view === "permissions" ? (
+          ) : effectiveView === "permissions" ? (
             <PermissionsView
               snapshot={snapshot}
               loading={data.loading}
@@ -275,14 +286,11 @@ function AuditShell({
                 setRequestedApp(app);
                 setView("applications");
               }}
-              onOpenFunctionApp={(app) => {
-                setRequestedFunctionApp(app);
-                setView("functions");
-              }}
+              onOpenFunctionApp={openFunctionApp}
               requestedPermission={requestedPermission}
               onRequestedPermissionHandled={clearRequestedPermission}
             />
-          ) : view === "functions" ? (
+          ) : effectiveView === "functions" ? (
             <FunctionAppsView
               scan={snapshot.functionApps}
               spfxAppId={snapshot.principal.appId}
@@ -318,6 +326,7 @@ function AuditContent({
   layout,
   focus,
   variant = "workspace",
+  hideFunctions,
   onExpand,
   onSnapshotLoaded,
 }: IAuditContentProps): React.ReactElement {
@@ -349,7 +358,8 @@ function AuditContent({
         setView("applications");
       } else if (
         result.kind === "functionApps" &&
-        result.functionApps.length === 1
+        result.functionApps.length === 1 &&
+        !hideFunctions
       ) {
         setRequestedFunctionApp(result.functionApps[0]);
         setView("functions");
@@ -396,6 +406,7 @@ function AuditContent({
       roles={roles}
       formatDate={formatDate}
       layout={layout}
+      hideFunctions={hideFunctions}
     />
   );
 }

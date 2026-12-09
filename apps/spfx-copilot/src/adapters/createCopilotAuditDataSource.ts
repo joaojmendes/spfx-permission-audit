@@ -224,6 +224,10 @@ export async function createCopilotAuditDataSource(
   context: CopilotComponentContext,
   includeFunctionApps: boolean = true,
   includeSiteCatalogs: boolean = false,
+  // STAGE D diagnostic mode: skip only the ARM scan; Graph and SharePoint
+  // continue so a failing Azure sign-in path can be isolated from the rest
+  // of the audit pipeline.
+  disableArmScanForDiagnostics: boolean = false,
 ): Promise<IAuditDataSource> {
   const graph = await createGraphRequester(context);
   return createAuditDataSource({
@@ -231,7 +235,10 @@ export async function createCopilotAuditDataSource(
     sharePoint: createSharePointRequester(context),
     // The ARM client is created lazily on the first request, so an Azure
     // sign-in failure can never fail this configuration.
-    arm: includeFunctionApps ? createArmRequester(context) : undefined,
+    arm:
+      includeFunctionApps && !disableArmScanForDiagnostics
+        ? createArmRequester(context)
+        : undefined,
     webAbsoluteUrl: context.pageContext.web.absoluteUrl,
     tenantId: context.pageContext.aadInfo.tenantId.toString(),
     accountName: context.pageContext.user.loginName,
