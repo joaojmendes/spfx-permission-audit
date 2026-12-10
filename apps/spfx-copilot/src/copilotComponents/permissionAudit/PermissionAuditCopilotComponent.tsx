@@ -19,8 +19,6 @@ import type { IAuditModelContextUpdate } from "../../models/AuditBridgeModels";
 import * as strings from "PermissionAuditCopilotComponentStrings";
 import { buildAuditModelContext } from "../../utils/buildAuditModelContext";
 import { resolveAuditPresentation } from "../../utils/resolveAuditPresentation";
-import { resolveFunctionAppScan } from "../../utils/resolveFunctionAppScan";
-import { isArmScanSkippedForDiagnostics } from "../../utils/resolveArmDiagnostic";
 
 export default class PermissionAuditCopilotComponent extends BaseCopilotComponent<IPermissionAuditCopilotComponentProperties> {
   private _root: Root | undefined;
@@ -77,18 +75,11 @@ export default class PermissionAuditCopilotComponent extends BaseCopilotComponen
   private async _configure(): Promise<void> {
     this._configurationError = undefined;
     try {
-      const { query } = resolveAuditPresentation(this.properties);
-      // Two independent diagnostic switches: the tool property and the
-      // ?armDiagnostics=skip iframe URL flag (shareable from the browser).
-      // Either one skips only the Azure scan; Graph and SharePoint continue.
-      const armDiagnosticSkip =
-        this.properties.disableAzureScanDiagnostics === true ||
-        isArmScanSkippedForDiagnostics(window.location.search);
+      // ARM is not wired up in the Copilot host at all: see
+      // createCopilotAuditDataSource.
       this._dataSource = await createCopilotAuditDataSource(
         this.context,
-        resolveFunctionAppScan(query),
         this.properties.includeSiteCatalogs ?? false,
-        armDiagnosticSkip,
       );
     } catch (error) {
       this._dataSource = undefined;

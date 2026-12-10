@@ -93,7 +93,7 @@ non-administrators, so no audit data is requested for them.
 
 | Setting                   | Web part                                           | Copilot component                                |
 | ------------------------- | -------------------------------------------------- | ------------------------------------------------ |
-| `arm` (Azure scan)        | Property pane _Scan Azure Function Apps_, on by default | Tool property `includeFunctionApps`; off by default, the Functions view is hidden when off |
+| `arm` (Azure scan)        | Property pane _Scan Azure Function Apps_, on by default | Removed; no ARM client is created (the Copilot webview blocks the MSAL popup it needs) and the Functions view is hidden |
 | `includeSiteCatalogs`     | Property pane, default off                         | Tool property `includeSiteCatalogs`, default off; the tenant catalog is always scanned |
 | `additionalDefaultScopes` | Property pane, one `Resource, Permission` per line | None (built-in list only)                        |
 

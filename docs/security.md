@@ -40,13 +40,12 @@ Both packages request the same permissions in `package-solution.json`:
 
 A Global Administrator approves them in _SharePoint admin center → Advanced →
 API access_. If you don't approve the Azure request, turn off _Scan Azure
-Function Apps_ in the web part, or call the Copilot tool with
-the rest of the audit keeps working. The Azure scan is on by default in the
-web part but off by default in the Copilot component (the production Copilot
-host blocks the interactive Azure sign-in popup); when it is off, the
-Functions view is hidden there. The Copilot component also creates the Azure
-client lazily and isolates its failures, so unapproved Azure permissions never
-block its Graph and SharePoint audit.
+Function Apps_ in the web part; the rest of the audit keeps working. Azure
+scanning runs only in the web part: the Copilot component removed it
+entirely, because the production Copilot host renders the component in a web
+view that blocks the interactive Azure sign-in popup
+(`popup_window_error`) and hides the Functions view, so unapproved Azure
+permissions never affect the Copilot audit.
 
 > **Shared-principal trade-off.** SPFx permissions are granted to the shared
 > _SharePoint Online Web Client Extensibility_ principal, so approving these

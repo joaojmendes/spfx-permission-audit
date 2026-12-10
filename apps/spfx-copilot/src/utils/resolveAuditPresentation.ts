@@ -94,7 +94,9 @@ export function resolveAuditPresentation(
     risk: source.risk || undefined,
     deploymentStatus: source.deploymentStatus || undefined,
     functionAppStatus: source.functionAppStatus || undefined,
-    includeFunctionApps: source.includeFunctionApps,
+    // The Copilot component never scans Azure; keep the shared query type's
+    // ARM flag off so no code path can enable it here.
+    includeFunctionApps: false,
   };
   // The Copilot Workbench form sends the first value of every field, starting
   // with permissionUsage. Usage without a permission or resource asks for
@@ -106,9 +108,7 @@ export function resolveAuditPresentation(
   )
     return {
       initialState: { view: "permissions" },
-      // The fallback only drops the incidental search filters; an explicit
-      // includeFunctionApps opt-out still governs the Azure scan.
-      query: { intent: "auditSummary", includeFunctionApps: source.includeFunctionApps },
+      query: { intent: "auditSummary", includeFunctionApps: false },
     };
   const query: IAuditQuery = {
     intent: resolveIntent(filters, source.intent),

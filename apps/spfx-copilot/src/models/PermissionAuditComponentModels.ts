@@ -18,18 +18,11 @@ export interface IPermissionAuditCopilotComponentProperties {
   risk?: IAuditQuery["risk"];
   deploymentStatus?: IAuditQuery["deploymentStatus"];
   functionAppStatus?: IAuditQuery["functionAppStatus"];
-  includeFunctionApps?: boolean;
   /**
    * Opt-in to scanning site collection App Catalogs. Defaults to false;
    * the tenant App Catalog is always scanned regardless of this setting.
    */
   includeSiteCatalogs?: boolean;
-  /**
-   * Diagnostic override: skips the Azure Resource Manager scan for this
-   * invocation only, leaving Graph and SharePoint untouched. Defaults to
-   * false. Use it to prove an ARM sign-in failure is isolated.
-   */
-  disableAzureScanDiagnostics?: boolean;
 }
 
 /** How a Copilot request opens the audit app and what it reports back. */

@@ -20,7 +20,7 @@ sequenceDiagram
   actor U as Administrator
   participant M as Copilot
   participant C as Permission audit component
-  participant A as Graph, SharePoint, Azure
+  participant A as Graph, SharePoint
   U->>M: "Which SPFx applications use Application.ReadWrite.All?"
   M->>C: PermissionAuditTool { intent: "permissionUsage", permission: "Application.ReadWrite.All" }
   C->>C: resolveAuditPresentation → query + initial view, search, filters
@@ -65,8 +65,7 @@ All properties are optional.
 | `applicationId`       | string                                             | SPFx product ID.                                               |
 | `risk`                | `high`, `medium`, `low`                            | Risk level.                                                    |
 | `deploymentStatus`    | `deployed`, `notDeployed`                          | Filter by deployment state.                                    |
-| `functionAppStatus`   | `ok`, `review`, `blocked`, `notSpfx`, `unreadable` | Filter Function Apps by status.                                |
-| `includeFunctionApps` | boolean                                            | Scan Azure Function Apps. Off by default in the Copilot component; `true` enables the Azure scan. |
+| `functionAppStatus`   | `ok`, `review`, `blocked`, `notSpfx`, `unreadable` | Legacy filter; Azure scanning no longer runs in Copilot.        |
 | `includeSiteCatalogs` | boolean                                            | Also scan site collection App Catalogs. Off by default; the tenant App Catalog is always scanned. |
 
 Text values are trimmed, and matching is case-insensitive and by substring. A
@@ -75,21 +74,14 @@ API display name, app ID or any of its aliases.
 
 ### Azure Function App scan
 
-The Azure Resource Manager scan is **off by default** in the Copilot
-component: the production Microsoft 365 Copilot host renders the component in
-a web view that blocks the interactive Azure sign-in popup, so the scan
-cannot authenticate there (`popup_window_error`). When it is off, the
-Functions view is hidden in the component and the `functionAppAudit` intent
-returns an empty result with an explanation. Set `includeFunctionApps: true`
-to enable the scan; in the SharePoint web part the scan stays on by default
-because popups work in a regular browser. The ARM client is created lazily on
-the first request, so an Azure sign-in failure can never fail the audit
-configuration.
-
-When the scan runs but Azure sign-in or RBAC fails, the rest of the audit
-still completes: the failure is reported as a scan warning, the Azure scan
-status is marked partial, and the audit never reports an incomplete Azure
-scan as successful.
+Azure Function App scanning is **removed from the Copilot component**. The
+production Microsoft 365 Copilot host renders the component in a web view that
+blocks the interactive MSAL popup the Azure token acquisition needs, so every
+Azure sign-in attempt fails there (`popup_window_error`). The component never
+creates an ARM client, never requests an Azure token, and hides the Functions
+view; the `functionAppAudit` intent returns an empty result with an
+explanation. Users who need Azure Function App scanning should use the
+SharePoint web part, which runs in a real browser where the popup works.
 
 ### App Catalog scanning
 
@@ -114,8 +106,8 @@ gives the same answer.
 | `unrequestedPermissions` | Grants no scanned package requests, with the warning that this doesn't prove they're unused.                   | same                                                                    | Permissions, filtered to _Not requested_         |
 | `pendingPermissions`     | Packages with at least one requested permission that isn't granted.                                            | `applicationName`, `applicationId`, `deploymentStatus`                  | SPFx applications                                |
 | `appPermissions`         | Matching packages with their requested and not granted permissions.                                            | same                                                                    | SPFx applications, searched for the application  |
-| `functionAppAudit`       | Matching Function Apps. Empty, with an explanation, when the Azure scan is off.                                | `applicationName` (Function App), `resource` (API), `functionAppStatus` | Function Apps, searched and filtered by status   |
-| `auditSummary`           | Counts: granted, high risk, not requested, scanned, deployed and pending packages, and blocking Function Apps. | none                                                                    | Permissions                                      |
+| `functionAppAudit`       | Empty, with an explanation that Azure scanning is unavailable in the Copilot host.                             | none                                                                    | none (Functions view hidden)                     |
+| `auditSummary`           | Counts: granted, high risk, not requested, scanned, deployed and pending packages.                             | none                                                                    | Permissions                                      |
 
 For permission intents, `deploymentStatus: deployed` keeps grants requested by
 a deployed package, and `notDeployed` keeps grants requested only by packages
@@ -156,7 +148,7 @@ When the snapshot loads, the component runs the query and calls
 - **Text**: the result title and summary, for example _SPFx applications using
   the permission: 1 matching granted permission found._
 - **Structured content**: product and scope, intent, result count, load time,
-  coverage (catalogs, readable catalogs, scanned packages, Azure scan status)
+  coverage (catalogs, readable catalogs, scanned packages)
   and up to six scan warnings.
 
 Copilot receives this summary, not the full lists of permissions and packages:
@@ -189,7 +181,7 @@ to:
 | High-risk grants        | Show high-risk API permissions granted to SPFx.                  | `highRiskPermissions`                                        |
 | All granted permissions | Show me all permissions assigned to the SPFx client application. | no properties (whole audit)                                  |
 | Pending permissions     | Which SPFx applications have pending API permissions?            | `pendingPermissions`                                         |
-| Blocking Function Apps  | Which Azure Function Apps are blocking SPFx?                     | `functionAppAudit`, `functionAppStatus: "blocked"`           |
+| Blocking Function Apps  | Which Azure Function Apps are blocking SPFx?                     | Answered by the SharePoint web part; Azure scanning is not available in Copilot |
 | All SPFx applications   | Show all scanned SPFx applications and their permissions.        | `appPermissions`                                             |
 
 ## Differences from the web part
@@ -198,6 +190,6 @@ to:
 | ---------------------------------------- | --------------------- | ----------------------------------- |
 | Site collection App Catalogs             | Property pane setting | `includeSiteCatalogs` tool property, off by default |
 | Additional Microsoft default permissions | Property pane setting | Built-in list only                  |
-| Azure Function App scan                  | Property pane setting, on by default | `includeFunctionApps` tool property, off by default (view hidden when off) |
+| Azure Function App scan                  | Property pane setting, on by default | Removed; the component never requests an Azure token (web part only) |
 | Initial view                             | Permissions           | From the request                    |
 | Theme                                    | SharePoint site theme | Copilot light or dark theme         |

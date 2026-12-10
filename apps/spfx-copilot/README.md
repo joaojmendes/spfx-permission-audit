@@ -5,10 +5,10 @@ for authorized Microsoft 365 administrators. It uses the existing read-only
 audit service layer and the web part's audit application (`packages/audit-ui`).
 
 - **Inline** (mobile first, at least 600px tall): an overview with the
-  permission summary tiles and tiles for SPFx applications and Azure Function
-  Apps. Selecting a tile expands the component to fullscreen on that view and
-  filter. A request about a specific permission, SPFx application, or Function
-  App shows its details card instead, or the matching items when several match.
+  permission summary tiles and tiles for SPFx applications. Selecting a tile
+  expands the component to fullscreen on that view and filter. A request about
+  a specific permission or SPFx application shows its details card instead, or
+  the matching items when several match.
 - **Fullscreen**: the full audit application, identical to the web part
   (navigation, lists, filters, and details drawers), opened on the view,
   search, and filters of the request. It fills the host container and switches
@@ -46,8 +46,9 @@ The production SharePoint package is generated at
 
 1. Build the app with `npm run build`.
 2. Upload `sharepoint/solution/spfx-permission-audit.sppkg` to the tenant App Catalog.
-3. Approve the existing `Directory.Read.All` and Azure Resource Manager
-   `user_impersonation` requests in SharePoint admin center.
+3. Approve the existing `Directory.Read.All` request in SharePoint admin
+   center. The Azure Resource Manager `user_impersonation` request is only
+   needed by the web part (`apps/spfx-webpart`).
 4. Upload the generated Copilot package through the supported Microsoft 365
    agent deployment flow.
 
@@ -59,13 +60,14 @@ authorization mutations are performed.
 
 The agent audits delegated grants held by the SharePoint Online Web Client
 Extensibility service principal and correlates them with readable SPFx App
-Catalog packages. The Azure Function App scan is off by default in the Copilot
-component because the production Microsoft 365 Copilot host blocks the
-interactive Azure sign-in popup; `includeFunctionApps: true` enables it. The
-tenant App Catalog is
+Catalog packages. Azure Function App scanning is removed from this component:
+the production Microsoft 365 Copilot host renders it in a web view that blocks
+the interactive Azure sign-in popup, so the component never requests an Azure
+token and hides the Functions view. Use the SharePoint web part for Azure
+Function App scanning. The tenant App Catalog is
 always scanned; site collection App Catalogs are only scanned when the tool
-sets `includeSiteCatalogs: true`. An Azure sign-in or RBAC failure is
-reported as a scan warning and never blocks the Graph and SharePoint audit.
+sets `includeSiteCatalogs: true`. Scan issues are
+reported as warnings and never block the Graph and SharePoint audit.
 This is not a complete audit of every Entra application, application role
 assignment, or application permission in the tenant.
 

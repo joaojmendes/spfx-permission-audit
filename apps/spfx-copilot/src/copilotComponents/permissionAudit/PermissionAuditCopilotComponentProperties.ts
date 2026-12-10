@@ -44,23 +44,11 @@ const propertiesSchema: z.ZodType<IPermissionAuditCopilotComponentProperties> =
     .enum(["ok", "review", "blocked", "notSpfx", "unreadable"])
     .optional()
     .describe("Filter Function Apps by audit status."),
-  includeFunctionApps: z
-    .boolean()
-    .optional()
-    .describe(
-      "Whether to scan accessible Azure Function Apps. Defaults to true; set false to skip the Azure scan.",
-    ),
   includeSiteCatalogs: z
     .boolean()
     .optional()
     .describe(
       "Whether to also scan site collection App Catalogs. Defaults to false; the tenant App Catalog is always scanned.",
-    ),
-  disableAzureScanDiagnostics: z
-    .boolean()
-    .optional()
-    .describe(
-      "Diagnostic override that skips the Azure Resource Manager scan for this invocation while Graph and SharePoint still run. Defaults to false.",
     ),
   });
 

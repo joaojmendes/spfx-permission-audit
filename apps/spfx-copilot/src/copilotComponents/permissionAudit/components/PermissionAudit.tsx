@@ -6,7 +6,6 @@ import {
   type IAppLayoutOptions,
 } from "@spfx-permission-audit/audit-ui";
 import type { IPermissionAuditProps } from "../../../models/PermissionAuditComponentModels";
-import { resolveFunctionAppScan } from "../../../utils/resolveFunctionAppScan";
 
 // Inline answers show the mobile-first overview, at least 600px tall.
 const INLINE_LAYOUT: IAppLayoutOptions = { height: 600, minHeight: 600 };
@@ -47,10 +46,11 @@ export default function PermissionAudit(
         initialState={props.presentation.initialState}
         layout={layout}
         variant={fullscreen ? "workspace" : "overview"}
-        // The Azure Function Apps surface is hidden unless the request
-        // explicitly enables the ARM scan (default off in Copilot: the
-        // production webview blocks the MSAL popup ARM needs).
-        hideFunctions={!resolveFunctionAppScan(props.presentation.query)}
+        // ARM scanning is removed from the Copilot component entirely: the
+        // production webview blocks the interactive MSAL popup the Azure
+        // token acquisition needs (popup_window_error). Only the web part
+        // (real browser) scans Azure Function Apps.
+        hideFunctions
         onExpand={props.onExpand}
         onSnapshotLoaded={props.onSnapshotLoaded}
       />
